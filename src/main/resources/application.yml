@@ -19,7 +19,7 @@ spring:
   data:
     redis:
       url: ${REDIS_URL:redis://localhost:6379}
-      timeout: 2000ms
+      timeout: 10000ms
 
 app:
   jwt:
