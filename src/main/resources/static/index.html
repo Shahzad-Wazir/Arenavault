@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ArenaVault - Sports, Esports &amp; VIP Drop Passes</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.94) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(24px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes glowPulse {
+      0%, 100% { opacity: 0.35; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(1.06); }
+    }
+    .animate-card {
+      opacity: 0;
+      animation: fadeSlideUp 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .animate-modal {
+      animation: modalPop 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .animate-toast {
+      animation: toastIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .hero-orb {
+      animation: glowPulse 6s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-[#080C14] text-slate-100 min-h-screen font-sans antialiased selection:bg-indigo-500/30">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2.5 max-w-sm"></div>
+
+  <!-- Navbar -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#0B101D]/85 backdrop-blur-md px-6 py-3.5">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-600 flex items-center justify-center font-extrabold text-white shadow-lg shadow-indigo-500/30 transition-transform hover:scale-105">AV</div>
+        <div>
+          <span class="text-lg font-bold tracking-tight text-white">ArenaVault</span>
+          <span class="hidden sm:inline-block ml-2 text-xs text-slate-400">Live Drops &amp; VIP Passes</span>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
+        <button onclick="switchTab('drops')" id="tab-drops" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow-md shadow-indigo-500/25 transition-all duration-200">Live Drops</button>
+        <button onclick="switchTab('passes')" id="tab-passes" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all duration-200">
+          My Passes <span id="passesBadge" class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-slate-800 text-slate-200">0</span>
+        </button>
+        <button onclick="switchTab('organizer')" id="tab-organizer" class="hidden px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all duration-200">Organizer</button>
+      </nav>
+
+      <div id="authHeaderArea" class="flex items-center gap-2"></div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto p-6">
+    <!-- VIEW 1: LIVE DROPS -->
+    <section id="view-drops" class="space-y-6">
+      <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-950/90 via-[#121933] to-slate-900 border border-indigo-500/25 p-6 sm:p-8 flex flex-wrap items-center justify-between gap-6">
+        <div class="hero-orb pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full bg-indigo-500/20 blur-3xl"></div>
+        <div class="hero-orb pointer-events-none absolute -bottom-20 left-1/3 w-56 h-56 rounded-full bg-emerald-500/10 blur-3xl"></div>
+
+        <div class="relative max-w-2xl">
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span> Season 2026 Drops Open
+          </span>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-white mt-3 tracking-tight">High-Demand Stadium Boxes, Esports LAN &amp; Signed Drops</h1>
+          <p class="text-sm text-slate-300 mt-2">Select a pass to lock your seat for 5 minutes via atomic Redis hold while you complete UPI or Card payment.</p>
+        </div>
+
+        <button onclick="loadDrops(true)" class="relative px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 transition-all active:scale-95">
+          &#8635; Refresh Live Availability
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="setFilter('ALL')" id="filter-ALL" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-900 transition-all">All Drops</button>
+        <button onclick="setFilter('STADIUM')" id="filter-STADIUM" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-600 transition-all">Stadium &amp; Dugout</button>
+        <button onclick="setFilter('ESPORTS')" id="filter-ESPORTS" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-600 transition-all">Esports LAN</button>
+        <button onclick="setFilter('MERCH')" id="filter-MERCH" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-600 transition-all">Limited Merch</button>
+      </div>
+
+      <div id="dropsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+    </section>
+
+    <!-- VIEW 2: MY PASSES -->
+    <section id="view-passes" class="hidden space-y-5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-xl font-bold text-white">My Confirmed Passes</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Verified digital passes linked to <span id="passesUserLabel" class="text-indigo-400 font-medium"></span></p>
+        </div>
+        <button onclick="loadMyPasses()" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 transition active:scale-95">&#8635; Refresh</button>
+      </div>
+      <div id="passesList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- VIEW 3: ORGANIZER PORTAL -->
+    <section id="view-organizer" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-5 rounded-2xl bg-[#111827] border border-slate-800 p-6 space-y-4 animate-card">
+        <h2 class="text-lg font-bold text-white">Launch New Arena Drop</h2>
+        <p class="text-xs text-slate-400">Organizer-only endpoint protected by JWT role-based access control.</p>
+        <div class="space-y-3">
+          <div>
+            <label class="text-xs text-slate-400">SKU Code</label>
+            <input id="orgSku" type="text" placeholder="e.g. ARENA-FINALS-BOX2" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-indigo-500 focus:outline-none rounded-lg px-3 py-2 text-sm text-white transition" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400">Drop Title</label>
+            <input id="orgName" type="text" placeholder="e.g. Mumbai Finals - Corporate Box" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-indigo-500 focus:outline-none rounded-lg px-3 py-2 text-sm text-white transition" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs text-slate-400">Total Passes</label>
+              <input id="orgStock" type="number" value="20" min="1" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-indigo-500 focus:outline-none rounded-lg px-3 py-2 text-sm text-white transition" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-400">Price (&#8377; INR)</label>
+              <input id="orgPrice" type="number" value="3999" min="1" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-indigo-500 focus:outline-none rounded-lg px-3 py-2 text-sm text-white transition" />
+            </div>
+          </div>
+          <button onclick="createDrop()" class="w-full py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition active:scale-[0.99]">
+            + Publish Live Drop
+          </button>
+        </div>
+      </div>
+
+      <div class="lg:col-span-7 rounded-2xl bg-[#111827] border border-slate-800 p-6 animate-card" style="animation-delay: 80ms">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base font-bold text-white">Live Inventory Sync (Redis vs PostgreSQL)</h3>
+          <button onclick="loadDrops(true)" class="text-xs text-indigo-400 hover:underline">Refresh</button>
+        </div>
+        <div id="orgInventoryTable" class="space-y-2.5 text-xs"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- AUTH MODAL -->
+  <div id="authModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="animate-modal w-full max-w-md rounded-2xl bg-[#111827] border border-slate-700 p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white" id="authModalTitle">Sign in to ArenaVault</h3>
+        <button onclick="closeAuthModal()" class="text-slate-400 hover:text-white text-lg leading-none">&#10005;</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
+        <button onclick="setAuthMode('login')" id="authTab-login" class="py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition">Sign In</button>
+        <button onclick="setAuthMode('register')" id="authTab-register" class="py-1.5 rounded-lg text-xs font-semibold text-slate-400 transition">Create Account</button>
+      </div>
+
+      <div class="space-y-3">
+        <div id="authNameWrap" class="hidden">
+          <label class="text-xs text-slate-400">Full Name</label>
+          <input id="authName" type="text" placeholder="Shahzad Wazir" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-indigo-500 focus:outline-none rounded-lg px-3 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label class="text-xs text-slate-400">Email</label>
+          <input id="authEmail" type="email" placeholder="you@example.com" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-indigo-500 focus:outline-none rounded-lg px-3 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label class="text-xs text-slate-400">Password</label>
+          <input id="authPassword" type="password" placeholder="Min 6 characters" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-indigo-500 focus:outline-none rounded-lg px-3 py-2 text-sm text-white" />
+        </div>
+        <p id="authError" class="text-xs text-rose-400 hidden"></p>
+        <button onclick="submitAuth()" id="authSubmitBtn" class="w-full py-2.5 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition active:scale-[0.99]">Sign In</button>
+      </div>
+
+      <div class="pt-3 border-t border-slate-800 space-y-2">
+        <div class="text-[11px] text-slate-400">Quick Demo Access:</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="demoLogin('shahzad@arenavault.in', 'Pass@123')" class="py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+            Demo Customer
+          </button>
+          <button onclick="demoLogin('admin@arenavault.in', 'Admin@123')" class="py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 transition">
+            Demo Organizer
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHECKOUT MODAL -->
+  <div id="checkoutModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="animate-modal w-full max-w-md rounded-2xl bg-[#111827] border border-slate-700 p-6 shadow-2xl space-y-5">
+      <div class="flex items-start justify-between">
+        <div>
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-indigo-400">Checkout &bull; Hold Active</span>
+          <h3 id="modalTitle" class="text-lg font-bold text-white mt-0.5">--</h3>
+        </div>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-white text-lg leading-none">&#10005;</button>
+      </div>
+
+      <div id="modalTimerBox" class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between transition-colors">
+        <span class="text-xs text-amber-200">&#128274; Seat locked for you. Pay before expiry:</span>
+        <span id="modalTimer" class="text-sm font-mono font-bold text-amber-400">05:00</span>
+      </div>
+
+      <div id="paymentStep" class="space-y-4">
+        <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between text-sm">
+          <span class="text-slate-300" id="modalQtyLabel">1x Pass</span>
+          <span class="font-bold text-white" id="modalAmountLabel">&#8377;0</span>
+        </div>
+
+        <div class="space-y-2">
+          <label class="text-xs text-slate-400 block">Select Payment Method</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="selectPay('UPI')" id="pay-UPI" class="py-2.5 rounded-xl text-xs font-semibold border border-indigo-500 bg-indigo-500/15 text-white transition">UPI (GPay / PhonePe)</button>
+            <button onclick="selectPay('CARD')" id="pay-CARD" class="py-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 transition">Credit / Debit Card</button>
+          </div>
+        </div>
+
+        <button onclick="completePayment()" id="payBtn" class="w-full py-3 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition active:scale-[0.99]">
+          Pay &amp; Confirm Pass
+        </button>
+        <p id="modalError" class="text-xs text-rose-400 hidden"></p>
+      </div>
+
+      <div id="receiptStep" class="hidden space-y-4">
+        <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-center space-y-1">
+          <div class="text-2xl">&#127903;</div>
+          <div class="text-base font-bold text-emerald-400">Pass Confirmed!</div>
+          <div class="text-xs text-slate-300 font-mono" id="receiptOrderId">--</div>
+        </div>
+        <button onclick="closeModal(); switchTab('passes');" class="w-full py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition">
+          View in My Passes &rarr;
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let allDrops = [];
+    let currentFilter = 'ALL';
+    let activeHold = null;
+    let activeIdempKey = null;
+    let selectedPayMethod = 'UPI';
+    let timerInterval = null;
+    let authMode = 'login';
+    let session = JSON.parse(localStorage.getItem('arenavault_session') || 'null');
+
+    function showToast(message, type = 'info') {
+      const colors = {
+        success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/40 text-rose-200',
+        info: 'bg-slate-900/95 border-indigo-500/40 text-slate-100'
+      };
+      const el = document.createElement('div');
+      el.className = `animate-toast px-4 py-3 rounded-xl border text-xs font-medium shadow-xl backdrop-blur ${colors[type] || colors.info}`;
+      el.textContent = message;
+      document.getElementById('toastContainer').appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 250);
+      }, 3200);
+    }
+
+    function authHeaders() {
+      return session ? { 'Authorization': `Bearer ${session.token}` } : {};
+    }
+
+    function renderAuthHeader() {
+      const area = document.getElementById('authHeaderArea');
+      const orgTab = document.getElementById('tab-organizer');
+      if (session) {
+        orgTab.classList.toggle('hidden', session.role !== 'ORGANIZER');
+        area.innerHTML = `
+          <div class="text-right hidden sm:block">
+            <div class="text-xs font-semibold text-white">${session.fullName}</div>
+            <div class="text-[10px] text-indigo-400">${session.role}</div>
+          </div>
+          <button onclick="logout()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">Logout</button>
+        `;
+      } else {
+        orgTab.classList.add('hidden');
+        area.innerHTML = `
+          <button onclick="openAuthModal('login')" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-500/20 transition">Sign In / Sign Up</button>
+        `;
+      }
+    }
+
+    function openAuthModal(mode = 'login') {
+      setAuthMode(mode);
+      document.getElementById('authError').classList.add('hidden');
+      document.getElementById('authModal').classList.remove('hidden');
+    }
+
+    function closeAuthModal() {
+      document.getElementById('authModal').classList.add('hidden');
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      document.getElementById('authNameWrap').classList.toggle('hidden', mode === 'login');
+      document.getElementById('authModalTitle').textContent = mode === 'login' ? 'Sign in to ArenaVault' : 'Create ArenaVault Account';
+      document.getElementById('authSubmitBtn').textContent = mode === 'login' ? 'Sign In' : 'Create Account';
+      document.getElementById('authTab-login').className = mode === 'login'
+        ? 'py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition'
+        : 'py-1.5 rounded-lg text-xs font-semibold text-slate-400 transition';
+      document.getElementById('authTab-register').className = mode === 'register'
+        ? 'py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition'
+        : 'py-1.5 rounded-lg text-xs font-semibold text-slate-400 transition';
+    }
+
+    async function submitAuth() {
+      const email = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPassword').value;
+      const fullName = document.getElementById('authName').value.trim();
+      const url = authMode === 'login' ? '/api/v1/auth/login' : '/api/v1/auth/register';
+      const body = authMode === 'login' ? { email, password } : { email, fullName, password };
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const err = document.getElementById('authError');
+        err.textContent = data.message || 'Authentication failed';
+        err.classList.remove('hidden');
+        return;
+      }
+      session = data;
+      localStorage.setItem('arenavault_session', JSON.stringify(session));
+      closeAuthModal();
+      renderAuthHeader();
+      loadMyPasses();
+      showToast(`Signed in as ${session.fullName}`, 'success');
+    }
+
+    async function demoLogin(email, password) {
+      document.getElementById('authEmail').value = email;
+      document.getElementById('authPassword').value = password;
+      setAuthMode('login');
+      await submitAuth();
+    }
+
+    function logout() {
+      session = null;
+      localStorage.removeItem('arenavault_session');
+      document.getElementById('passesBadge').textContent = '0';
+      renderAuthHeader();
+      switchTab('drops');
+      showToast('Logged out', 'info');
+    }
+
+    function formatINR(paise) {
+      return '\u20B9' + (paise / 100).toLocaleString('en-IN');
+    }
+
+    function switchTab(tab) {
+      if ((tab === 'passes' || tab === 'organizer') && !session) {
+        openAuthModal('login');
+        return;
+      }
+      ['drops', 'passes', 'organizer'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        const isHidden = (t === 'organizer' && (!session || session.role !== 'ORGANIZER'));
+        btn.className = (isHidden ? 'hidden ' : '') + (t === tab
+          ? 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow-md shadow-indigo-500/25 transition-all duration-200'
+          : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all duration-200');
+      });
+      if (tab === 'passes') loadMyPasses();
+      if (tab === 'drops' || tab === 'organizer') loadDrops();
+    }
+
+    function setFilter(cat) {
+      currentFilter = cat;
+      document.querySelectorAll('.filter-btn').forEach(b => {
+        b.className = 'filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-600 transition-all';
+      });
+      document.getElementById(`filter-${cat}`).className = 'filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-900 shadow-sm transition-all';
+      renderDrops();
+    }
+
+    function inferCategory(sku) {
+      if (sku.includes('LAN') || sku.includes('ESPORTS')) return 'ESPORTS';
+      if (sku.includes('JERSEY') || sku.includes('MERCH')) return 'MERCH';
+      return 'STADIUM';
+    }
+
+    function categoryMeta(cat) {
+      if (cat === 'ESPORTS') return { label: 'ESPORTS LAN', color: 'text-fuchsia-300 bg-fuchsia-500/10 border-fuchsia-500/20' };
+      if (cat === 'MERCH') return { label: 'LIMITED MERCH', color: 'text-sky-300 bg-sky-500/10 border-sky-500/20' };
+      return { label: 'STADIUM & VIP', color: 'text-indigo-300 bg-indigo-500/10 border-indigo-500/20' };
+    }
+
+    async function loadDrops(manual = false) {
+      const res = await fetch('/api/v1/inventory');
+      allDrops = await res.json();
+      renderDrops();
+      renderOrganizerTable();
+      if (manual) showToast('Live availability synced', 'info');
+    }
+
+    function renderDrops() {
+      const grid = document.getElementById('dropsGrid');
+      const filtered = currentFilter === 'ALL'
+        ? allDrops
+        : allDrops.filter(d => inferCategory(d.skuCode) === currentFilter);
+
+      grid.innerHTML = filtered.map((item, idx) => {
+        const left = item.liveRedisStock;
+        const pct = Math.max(0, Math.min(100, (left / item.totalStock) * 100));
+        const soldOut = left <= 0;
+        const cat = categoryMeta(inferCategory(item.skuCode));
+        const badge = soldOut
+          ? '<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/20">Sold Out</span>'
+          : left <= 5
+          ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/20 animate-pulse">Only ${left} Left</span>`
+          : `<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">${left} / ${item.totalStock} Available</span>`;
+
+        return `
+          <div style="animation-delay: ${idx * 65}ms"
+            class="animate-card rounded-2xl bg-[#111827] border border-slate-800 p-6 flex flex-col justify-between gap-5 hover:-translate-y-1 hover:border-indigo-500/40 hover:shadow-xl hover:shadow-indigo-950/40 transition-all duration-300">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${cat.color}">${cat.label}</span>
+                  <span class="text-[11px] font-mono text-slate-400">${item.skuCode}</span>
+                </div>
+                ${badge}
+              </div>
+              <h3 class="text-lg font-bold text-white mt-3">${item.name}</h3>
+              <div class="text-2xl font-extrabold text-white mt-2">${formatINR(item.priceCents)} <span class="text-xs font-normal text-slate-400">/ pass</span></div>
+              <div class="mt-4 w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-400 transition-all duration-500" style="width:${pct}%"></div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <select id="qty-${item.id}" ${soldOut ? 'disabled' : ''} class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:border-indigo-500 focus:outline-none">
+                <option value="1">1 Pass</option>
+                <option value="2">2 Passes</option>
+                <option value="3">3 Passes</option>
+                <option value="4">4 Passes</option>
+              </select>
+              <button onclick="reserveDrop('${item.id}')" ${soldOut ? 'disabled' : ''}
+                class="flex-1 py-2.5 px-4 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] disabled:bg-slate-800 disabled:text-slate-500 text-white shadow-md shadow-indigo-500/20 transition-all">
+                ${soldOut ? 'Sold Out' : 'Lock Pass & Checkout'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function reserveDrop(itemId) {
+      if (!session) {
+        openAuthModal('login');
+        return;
+      }
+      const item = allDrops.find(d => d.id === itemId);
+      const qty = parseInt(document.getElementById(`qty-${itemId}`).value, 10);
+      const res = await fetch('/api/v1/reservations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ userId: session.email, itemId, quantity: qty })
+      });
+      if (res.status === 401 || res.status === 403) {
+        logout();
+        openAuthModal('login');
+        return;
+      }
+      const data = await res.json();
+      if (res.status !== 201) {
+        showToast(data.message || 'Passes just sold out!', 'error');
+        loadDrops();
+        return;
+      }
+
+      activeHold = { ...data, item };
+      activeIdempKey = 'arena-' + crypto.randomUUID();
+      document.getElementById('modalTitle').textContent = item.name;
+      document.getElementById('modalQtyLabel').textContent = `${qty}x Pass (${item.skuCode})`;
+      document.getElementById('modalAmountLabel').textContent = formatINR(item.priceCents * qty);
+      document.getElementById('paymentStep').classList.remove('hidden');
+      document.getElementById('receiptStep').classList.add('hidden');
+      document.getElementById('modalTimerBox').classList.remove('hidden');
+      document.getElementById('modalError').classList.add('hidden');
+      document.getElementById('checkoutModal').classList.remove('hidden');
+
+      startCountdown(300);
+      loadDrops();
+      showToast('Seat locked for 5 minutes!', 'success');
+    }
+
+    function startCountdown(seconds) {
+      clearInterval(timerInterval);
+      let left = seconds;
+      const box = document.getElementById('modalTimerBox');
+      const update = () => {
+        const m = String(Math.floor(left / 60)).padStart(2, '0');
+        const s = String(left % 60).padStart(2, '0');
+        document.getElementById('modalTimer').textContent = `${m}:${s}`;
+        if (left <= 60) {
+          box.className = 'p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/40 flex items-center justify-between animate-pulse';
+        } else {
+          box.className = 'p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between';
+        }
+      };
+      update();
+      timerInterval = setInterval(() => {
+        left--;
+        update();
+        if (left <= 0) {
+          clearInterval(timerInterval);
+          document.getElementById('modalError').textContent = 'Hold expired! Please lock your pass again.';
+          document.getElementById('modalError').classList.remove('hidden');
+          loadDrops();
+        }
+      }, 1000);
+    }
+
+    function selectPay(method) {
+      selectedPayMethod = method;
+      document.getElementById('pay-UPI').className = method === 'UPI'
+        ? 'py-2.5 rounded-xl text-xs font-semibold border border-indigo-500 bg-indigo-500/15 text-white transition'
+        : 'py-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 transition';
+      document.getElementById('pay-CARD').className = method === 'CARD'
+        ? 'py-2.5 rounded-xl text-xs font-semibold border border-indigo-500 bg-indigo-500/15 text-white transition'
+        : 'py-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 transition';
+    }
+
+    async function completePayment() {
+      if (!activeHold) return;
+      const btn = document.getElementById('payBtn');
+      btn.disabled = true;
+      btn.textContent = 'Confirming...';
+      const res = await fetch('/api/v1/orders/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': activeIdempKey, ...authHeaders() },
+        body: JSON.stringify({ holdId: activeHold.holdId, paymentToken: `tok_${selectedPayMethod.toLowerCase()}` })
+      });
+      const data = await res.json();
+      btn.disabled = false;
+      btn.textContent = 'Pay & Confirm Pass';
+      if (!res.ok) {
+        document.getElementById('modalError').textContent = data.message || 'Payment failed';
+        document.getElementById('modalError').classList.remove('hidden');
+        return;
+      }
+      clearInterval(timerInterval);
+      document.getElementById('modalTimerBox').classList.add('hidden');
+      document.getElementById('paymentStep').classList.add('hidden');
+      document.getElementById('receiptStep').classList.remove('hidden');
+      document.getElementById('receiptOrderId').textContent = `Pass ID: ${data.orderId}`;
+      loadDrops();
+      loadMyPasses();
+      showToast('Pass confirmed! Added to My Passes.', 'success');
+    }
+
+    function closeModal() {
+      clearInterval(timerInterval);
+      document.getElementById('checkoutModal').classList.add('hidden');
+    }
+
+    async function loadMyPasses() {
+      if (!session) return;
+      document.getElementById('passesUserLabel').textContent = session.email;
+      const res = await fetch('/api/v1/orders', { headers: { ...authHeaders() } });
+      if (!res.ok) return;
+      const orders = await res.json();
+      document.getElementById('passesBadge').textContent = String(orders.length);
+
+      const list = document.getElementById('passesList');
+      if (orders.length === 0) {
+        list.innerHTML = '<div class="col-span-2 p-8 text-center rounded-2xl bg-[#111827] border border-slate-800 text-sm text-slate-400">No passes booked yet. Grab a drop from Live Drops!</div>';
+        return;
+      }
+      list.innerHTML = orders.map((o, idx) => `
+        <div style="animation-delay: ${idx * 65}ms"
+          class="animate-card relative rounded-2xl bg-gradient-to-br from-[#111827] to-[#0E1424] border border-slate-800 hover:border-indigo-500/40 p-5 flex items-center justify-between gap-4 transition-all duration-300">
+          <div class="space-y-1.5 min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">${o.status}</span>
+              <span class="text-[11px] text-slate-400">Qty: <strong class="text-slate-200">${o.quantity}</strong></span>
+            </div>
+            <h4 class="text-base font-bold text-white truncate">${o.itemName}</h4>
+            <div class="text-xs text-slate-400">${new Date(o.createdAt).toLocaleString()}</div>
+            <div class="text-[11px] font-mono text-slate-500 truncate">Pass ID: ${o.orderId}</div>
+          </div>
+          <div class="pl-4 border-l border-dashed border-slate-700 flex flex-col items-center justify-center shrink-0 gap-1">
+            <div class="w-12 h-12 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center text-xl">&#127903;</div>
+            <span class="text-[9px] uppercase tracking-wider text-indigo-400 font-semibold">VIP ENTRY</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function createDrop() {
+      const skuCode = document.getElementById('orgSku').value.trim();
+      const name = document.getElementById('orgName').value.trim();
+      const totalStock = parseInt(document.getElementById('orgStock').value, 10);
+      const priceRupees = parseInt(document.getElementById('orgPrice').value, 10);
+      if (!skuCode || !name) {
+        showToast('Enter SKU and Drop Title', 'error');
+        return;
+      }
+
+      const res = await fetch('/api/v1/inventory', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ skuCode, name, totalStock, priceCents: priceRupees * 100 })
+      });
+      if (res.ok) {
+        document.getElementById('orgSku').value = '';
+        document.getElementById('orgName').value = '';
+        loadDrops();
+        showToast(`Published "${name}" (${totalStock} passes)`, 'success');
+      } else {
+        showToast('Failed to publish drop (check Organizer role or duplicate SKU)', 'error');
+      }
+    }
+
+    function renderOrganizerTable() {
+      const el = document.getElementById('orgInventoryTable');
+      el.innerHTML = allDrops.map(d => `
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-semibold text-white">${d.name}</div>
+            <div class="text-slate-400 font-mono">${d.skuCode} &bull; ${formatINR(d.priceCents)}</div>
+          </div>
+          <div class="text-right font-mono">
+            <div class="text-emerald-400">Redis: ${d.liveRedisStock}</div>
+            <div class="text-slate-400">Postgres: ${d.availableStock} / ${d.totalStock}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    renderAuthHeader();
+    loadDrops();
+    if (session) loadMyPasses();
+  </script>
+</body>
+</html>
